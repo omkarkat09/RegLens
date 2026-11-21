@@ -11,8 +11,8 @@ services:
       - qdrant_data:/qdrant/storage
     restart: always
 
-  postgres:
-    image: postgres:15-alpine
+  db:
+    image: pgvector/pgvector:pg16
     container_name: reglens-postgres
     environment:
       POSTGRES_USER: reglens_user

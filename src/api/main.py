@@ -1,9 +1,12 @@
 import logging
+from pydantic import BaseModel, Field
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.config import settings
 from src.db.session import engine, Base
 from src.api.routes import query, ingestion, audit
+from src.retrieval.rag import retrieve, answer, citations_for
+from src.index.store import write_audit
 
 # Set up logging format
 logging.basicConfig(
@@ -53,3 +56,16 @@ def read_root():
 @app.get("/health")
 def health_check():
     return {"status": "healthy"}
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1)
+    limit: int = Field(default=5, ge=1, le=20)
+
+@app.post("/ask")
+def ask(request: AskRequest):
+    """Answer from the active versioned corpus, with mandatory article citations."""
+    hits = retrieve(request.question, request.limit, settings.CORPUS_VERSION)
+    response_answer = answer(request.question, hits)
+    citations = citations_for(hits)
+    write_audit(request.question, response_answer, citations, settings.CORPUS_VERSION)
+    return {"answer": response_answer, "citations": citations, "corpus_version": settings.CORPUS_VERSION}

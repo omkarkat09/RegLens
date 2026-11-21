@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     PORT: int = 8000
     HOST: str = "0.0.0.0"
 
+    # Versioned, article-level EUR-Lex corpus.
+    CORPUS_VERSION: str = "v1"
+    EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+    RAW_DATA_DIR: str = "data/raw"
+
     # Pydantic Configuration
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"),
