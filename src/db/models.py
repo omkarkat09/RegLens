@@ -24,3 +24,12 @@ class AuditLog(Base):
             "latency_ms": self.latency_ms,
             "created_at": self.created_at.isoformat() if self.created_at else None
         }
+
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    celex = Column(String, primary_key=True)
+    title = Column(Text, nullable=False)
+    source_url = Column(Text, nullable=False)
+    corpus_version = Column(String, nullable=False)

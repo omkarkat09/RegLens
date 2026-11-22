@@ -6,9 +6,11 @@ class Settings(BaseSettings):
     # Qdrant Vector DB Configuration
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
+    VECTOR_BACKEND: str = "local"  # 'local' (disk persistence) or 'server' (host/port)
+    QDRANT_PATH: str = "./qdrant_data"
 
     # PostgreSQL Audit Database Configuration
-    DATABASE_URL: str = "postgresql://reglens_user:reglens_password@localhost:5432/reglens_db"
+    DATABASE_URL: str = "sqlite:///./reglens.db"
 
     # Document Ingestion Parser Configuration
     PARSER_TYPE: str = "local"  # 'local' (pdfplumber) or 'unstructured_api'
@@ -36,7 +38,6 @@ class Settings(BaseSettings):
 
     # Versioned, article-level EUR-Lex corpus.
     CORPUS_VERSION: str = "v1"
-    EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     RAW_DATA_DIR: str = "data/raw"
 
     # Pydantic Configuration

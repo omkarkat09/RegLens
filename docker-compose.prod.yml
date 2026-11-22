@@ -1,3 +1,4 @@
+# Multi-container production deployments only; local development uses SQLite + Qdrant local disk.
 version: '3.8'
 
 services:

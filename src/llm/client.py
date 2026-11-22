@@ -1,3 +1,4 @@
+import json
 import logging
 import time
 from typing import List, Dict, Any, Tuple
@@ -32,12 +33,12 @@ async def generate_compliance_answer(
     context_str = ""
     for idx, chunk in enumerate(context_chunks):
         meta = chunk.get("metadata", {})
-        reg_name = meta.get("reg_name", "Unknown Reg")
-        article = meta.get("article", "General")
-        page = meta.get("page", "?")
+        celex_id = meta.get("celex_id", "Unknown CELEX")
+        article = meta.get("article_number", "General")
+        corpus_version = meta.get("corpus_version", "unknown")
         score = chunk.get("score", 0.0)
         
-        context_str += f"[{idx + 1}] Source: {reg_name} | {article} | Page {page} | Relevance: {score:.4f}\n"
+        context_str += f"[{idx + 1}] Source: {celex_id} | Article {article} | Corpus {corpus_version} | Relevance: {score:.4f}\n"
         context_str += f"Content: {chunk['text']}\n\n"
         
     if not context_str:
@@ -71,10 +72,7 @@ Analyze the context and write your structured response:
 
     start_time = time.time()
     
-    try:
-        # Determine format param based on provider (Ollama / OpenAI compatible)
-        # We pass response_format={"type": "json_object"} to force JSON output
-        response = await client.chat.completions.create(
+    response = await client.chat.completions.create(
             model=settings.LLM_MODEL,
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -83,23 +81,14 @@ Analyze the context and write your structured response:
             response_format={"type": "json_object"},
             temperature=0.0,  # Max deterministic results for compliance
             max_tokens=800
-        )
-        
-        latency_ms = int((time.time() - start_time) * 1000)
-        raw_content = response.choices[0].message.content
-        logger.info(f"LLM Response received in {latency_ms}ms. Parsing response...")
-        
-        validated_answer = parse_and_validate_json(raw_content)
-        return validated_answer, latency_ms
-        
-    except Exception as e:
-        latency_ms = int((time.time() - start_time) * 1000)
-        logger.error(f"LLM API generation failed: {e}")
-        
-        fallback_answer = RegulationAnswer(
-            answer=f"Error communicating with LLM provider: {str(e)}",
-            source_articles=[],
-            confidence_score=0.0,
-            temporal_compliance="Unknown (error)"
-        )
-        return fallback_answer, latency_ms
+    )
+
+    latency_ms = int((time.time() - start_time) * 1000)
+    raw_content = response.choices[0].message.content
+    if not raw_content:
+        raise ValueError("LLM returned no JSON content")
+    logger.info("LLM Response received in %sms. Parsing response...", latency_ms)
+    validated_answer = parse_and_validate_json(raw_content)
+    if validated_answer.answer.startswith("Error parsing LLM response as JSON."):
+        raise ValueError(validated_answer.answer)
+    return validated_answer, latency_ms

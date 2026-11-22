@@ -45,15 +45,8 @@ def parse_and_validate_json(raw_text: str) -> RegulationAnswer:
         data = json.loads(cleaned_text)
         return RegulationAnswer.model_validate(data)
     except Exception as e:
-        logger.error(f"Failed to parse or validate LLM output as JSON: {e}. Raw: {raw_text}")
-        
-        # Safe fallback response object so that the API never breaks
-        return RegulationAnswer(
-            answer=f"Error parsing LLM response as JSON. Raw text: {raw_text}",
-            source_articles=[],
-            confidence_score=0.0,
-            temporal_compliance="Unknown (parsing error)"
-        )
+        logger.error("Failed to parse or validate LLM output as JSON: %s", e)
+        raise ValueError("LLM response was not valid RegulationAnswer JSON") from e
 
 # Make re importable
 import re

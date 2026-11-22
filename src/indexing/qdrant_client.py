@@ -14,7 +14,7 @@ _client = None
 def get_qdrant_client() -> QdrantClient:
     global _client
     if _client is None:
-        _client = QdrantClient(host=settings.QDRANT_HOST, port=settings.QDRANT_PORT)
+        _client = QdrantClient(path=settings.QDRANT_PATH) if settings.VECTOR_BACKEND == "local" else QdrantClient(host=settings.QDRANT_HOST, port=settings.QDRANT_PORT)
     return _client
 
 def init_collection(collection_name: str = "reglens_chunks") -> None:
@@ -54,21 +54,8 @@ def init_collection(collection_name: str = "reglens_chunks") -> None:
     
     # Create payload indexes for metadata filtering
     logger.info("Creating payload indexes for fast filtering...")
-    client.create_payload_index(
-        collection_name=collection_name,
-        field_name="reg_name",
-        field_schema=models.PayloadSchemaType.KEYWORD
-    )
-    client.create_payload_index(
-        collection_name=collection_name,
-        field_name="article",
-        field_schema=models.PayloadSchemaType.KEYWORD
-    )
-    client.create_payload_index(
-        collection_name=collection_name,
-        field_name="date",
-        field_schema=models.PayloadSchemaType.KEYWORD
-    )
+    for field in ("celex_id", "article_number", "corpus_version"):
+        client.create_payload_index(collection_name=collection_name, field_name=field, field_schema=models.PayloadSchemaType.KEYWORD)
     
     logger.info(f"Collection '{collection_name}' initialized successfully.")
 
@@ -93,8 +80,7 @@ def index_chunks(chunks: List[Dict[str, Any]], collection_name: str = "reglens_c
         
         points = []
         for idx, item in enumerate(batch):
-            # Generate deterministic UUID based on text to prevent duplicate indexing
-            point_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{item['metadata']['reg_name']}_{item['metadata']['page']}_{item['metadata']['chunk_index']}_{item['text'][:100]}"))
+            point_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{item['celex_id']}:{item['article_number']}:{item['corpus_version']}"))
             
             # Format sparse vector
             sparse_val = sparse_vectors[idx]
@@ -110,10 +96,7 @@ def index_chunks(chunks: List[Dict[str, Any]], collection_name: str = "reglens_c
                         "dense": dense_vectors[idx],
                         "sparse": qdrant_sparse
                     },
-                    payload={
-                        "text": item["text"],
-                        **item["metadata"]
-                    }
+                    payload={key: item[key] for key in ("celex_id", "article_number", "title", "text", "corpus_version")}
                 )
             )
             

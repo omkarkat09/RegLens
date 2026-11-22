@@ -3,7 +3,7 @@ from pathlib import Path
 import logging
 from src.config import settings
 from src.ingestion.chunk import chunk_file
-from src.index.store import upsert_chunks
+from src.ingestion.schemas import ArticleChunk
 
 def load_articles(raw_dir: str | Path = None) -> list[dict]:
     directory = Path(raw_dir or settings.RAW_DATA_DIR)
@@ -16,12 +16,11 @@ def embed_corpus(raw_dir: str | Path = None, corpus_version: str | None = None) 
     articles = load_articles(raw_dir)
     if not articles:
         raise FileNotFoundError("No HTML files found. Run `python -m src.ingestion.fetch` first.")
-    # Delayed import keeps article parsing and its unit tests usable before the
-    # optional model package is installed.
-    from sentence_transformers import SentenceTransformer
-    model = SentenceTransformer(settings.EMBEDDING_MODEL)
-    vectors = model.encode([article["text"] for article in articles], normalize_embeddings=True, show_progress_bar=True)
-    return upsert_chunks(articles, vectors.tolist(), corpus_version or settings.CORPUS_VERSION)
+    from src.indexing.qdrant_client import index_chunks
+
+    version = corpus_version or settings.CORPUS_VERSION
+    chunks = [ArticleChunk.model_validate({**article, "corpus_version": version}).model_dump() for article in articles]
+    return index_chunks(chunks)
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
